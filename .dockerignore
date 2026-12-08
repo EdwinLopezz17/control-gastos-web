@@ -1,0 +1,14 @@
+.git
+.github
+.next
+.vscode
+.claude
+node_modules
+npm-debug.log*
+.env*
+docs
+deploy
+docker-compose.yml
+Dockerfile
+.dockerignore
+README.md

@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Control de Gastos (web + API)
 
-## Getting Started
+Versión web responsive de la app Android [control-gastos](https://github.com/EdwinLopezz17/control-gastos)
+y backend compartido. Next.js 16 (App Router, Cache Components) + MySQL.
 
-First, run the development server:
+- **Web**: Inicio, Tarjetas (corte, pago, uso mensual, membresía), Gastos, Análisis y Resumen.
+  Funciona en escritorio y celular, en modo claro y oscuro.
+- **API REST** `/api/v1` con registro por correo y contraseña, CRUD, estadísticas y sincronización
+  offline para la app móvil. Ver [docs/API.md](docs/API.md).
+
+## Desarrollo local
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env          # y cambia JWT_SECRET (openssl rand -base64 48)
+npm install
+npm run db:up                 # MySQL 8.4 en Docker (puerto 3307), crea el esquema
+npm run dev                   # http://localhost:3000
+npm run test:api              # prueba de humo de la API (con el servidor levantado)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`db/schema.sql` se ejecuta automáticamente la primera vez que se crea el volumen de Docker.
+Para empezar de cero: `docker compose down -v && npm run db:up`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Producción (MySQL en OCI)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Despliegue automático con GitHub Actions + Docker: ver [docs/DEPLOY.md](docs/DEPLOY.md). Manualmente:
 
-## Learn More
+1. Crea la base y un usuario en tu MySQL de OCI (HeatWave o MySQL en VM).
+2. Configura las variables de `.env.example` en el servidor. Usa `DB_SSL=true` si la conexión lo requiere.
+3. Aplica el esquema con `npm run db:migrate`. Es idempotente.
+4. `npm run build && npm start`, detrás de HTTPS. La cookie de sesión es `Secure` en producción.
+   Si sirves por HTTP mientras pruebas, usa `COOKIE_SECURE=false`.
 
-To learn more about Next.js, take a look at the following resources:
+## Estructura
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+db/schema.sql                 esquema MySQL (UUID, soft-delete, marcas para sincronización)
+docker-compose.yml            MySQL local
+src/proxy.ts                  redirige a /login si no hay sesión
+src/app/api/v1/**             rutas de la API
+src/app/(auth)/**             login y registro
+src/app/(app)/**              páginas de la app
+src/lib/domain/**             lógica portada de la app Android (fechas de corte, alertas, analítica)
+src/lib/server/**             BD, auth (bcrypt + JWT), repositorios, estadísticas, sync
+src/components/**             UI y gráficos
+```

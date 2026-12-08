@@ -1,26 +1,123 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #f7f4ee;
+  --surface: #ffffff;
+  --surface-low: #fbf9f5;
+  --surface-high: #efeae0;
+  --outline: #e6dfd2;
+  --outline-strong: #cfc7b8;
+  --ink: #0e1726;
+  --ink-soft: #5e6778;
+  --accent: #9a7b4f;
+  --accent-soft: #f1e7d6;
+  --primary: #0e1726;
+  --on-primary: #f7f4ee;
+  --good: #1f7d5b;
+  --good-soft: #ddefe6;
+  --bad: #d8343f;
+  --bad-soft: #fadadb;
+  --warn: #e2553a;
+  --warn-soft: #fbe2da;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --track: #efeae0;
+  --grid: #e6dfd2;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0a1019;
+    --surface: #162031;
+    --surface-low: #111927;
+    --surface-high: #1d293e;
+    --outline: #283247;
+    --outline-strong: #39445a;
+    --ink: #ece6da;
+    --ink-soft: #a8afbe;
+    --accent: #d9bc8c;
+    --accent-soft: #2b2a28;
+    --primary: #d9bc8c;
+    --on-primary: #0e1726;
+    --good: #3fb489;
+    --good-soft: #10362a;
+    --bad: #f0626b;
+    --bad-soft: #3d1419;
+    --warn: #f07a5f;
+    --warn-soft: #3a1d14;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --track: #1d293e;
+    --grid: #283247;
+    color-scheme: dark;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-low: var(--surface-low);
+  --color-surface-high: var(--surface-high);
+  --color-outline: var(--outline);
+  --color-outline-strong: var(--outline-strong);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-track: var(--track);
+  --color-grid: var(--grid);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-fraunces);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+dialog::backdrop {
+  background: rgb(10 16 25 / 0.55);
+  backdrop-filter: blur(2px);
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+@keyframes aura {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--bad) 0%, transparent);
+  }
+}
+
+.aura-urgent {
+  animation: aura 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-urgent {
+    animation: none;
+  }
 }

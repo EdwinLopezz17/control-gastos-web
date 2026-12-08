@@ -1,0 +1,120 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: meta
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ vars.PLATFORMS || 'linux/amd64,linux/arm64' }}
+          push: true
+          tags: ${{ steps.meta.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      APP_IMAGE: ${{ needs.build.outputs.image }}
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || 'control-gastos' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          cat >> ~/.ssh/config <<EOF
+          Host server
+            HostName $SSH_HOST
+            User $SSH_USER
+            Port $SSH_PORT
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+          EOF
+
+      - name: Armar paquete de despliegue
+        env:
+          PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
+        run: |
+          mkdir bundle
+          cp deploy/docker-compose.yml deploy/Caddyfile bundle/
+          cp db/schema.sql bundle/schema.sql
+          printf '%s\n' "$PROD_ENV_FILE" > bundle/.env
+          printf 'APP_IMAGE=%s\n' "$APP_IMAGE" >> bundle/.env
+          chmod 600 bundle/.env
+
+      - name: Copiar archivos al servidor
+        run: |
+          ssh server "mkdir -p ~/$DEPLOY_DIR"
+          scp -q bundle/.env bundle/docker-compose.yml bundle/Caddyfile bundle/schema.sql "server:~/$DEPLOY_DIR/"
+
+      - name: Levantar contenedores
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          {
+            printf 'DEPLOY_DIR=%q GHCR_USER=%q GHCR_TOKEN=%q\n' "$DEPLOY_DIR" "$GHCR_USER" "$GHCR_TOKEN"
+            cat <<'EOF'
+          set -euo pipefail
+          cd ~/"$DEPLOY_DIR"
+          chmod 600 .env
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          docker compose pull
+          docker compose up -d --wait --remove-orphans
+          docker compose exec -T app node scripts/migrate.mjs
+          docker logout ghcr.io
+          docker image prune -af --filter "until=168h"
+          docker compose ps
+          EOF
+          } | ssh server bash -s
+
+      - name: Verificar salud
+        run: ssh server "cd ~/$DEPLOY_DIR && docker compose exec -T app wget -qO- http://127.0.0.1:3000/api/health"
+
+      - name: Limpiar
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
