@@ -418,6 +418,19 @@ para depurar. Todos requieren `Authorization: Bearer`.
 `byCategory` trae el top 6 y agrupa el resto en `"Resto"`. `byWeekday` son 7 valores de lunes a domingo.
 `daily` es un valor por día del mes.
 
+### Importación masiva (la usa la web: Perfil → Importar desde Excel, con una tabla donde Tipo = «Ingreso» marca los ingresos)
+`POST /import` con `{ dryRun, expenses: [...], incomes: [...] }`. Cada gasto o ingreso tiene los mismos campos que en
+`POST /expenses` / `POST /incomes`, pero sin `id`. Admite hasta 5000 de cada tipo.
+
+- Omite las filas que ya existen: gastos con la misma fecha, monto, categoría y descripción, e ingresos con la misma fecha,
+  monto y fuente. Por eso subir el mismo archivo dos veces no crea duplicados.
+- Crea las categorías personalizadas que falten (máx. 30 caracteres).
+- Con `dryRun: true` no guarda nada; solo devuelve lo que pasaría.
+
+Respuesta: `{ dryRun, expenses: { received, created, duplicates: [índices] }, incomes: { … }, newCategories: [...] }`.
+Los registros importados llegan a la app en el siguiente `/sync`, como cualquier otro cambio. **La app no necesita
+llamar a este endpoint.**
+
 ---
 
 ## 7. Migración de Room (versión 4 → 5)

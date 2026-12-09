@@ -117,7 +117,16 @@ export type SummaryResponse = {
   history: MonthSummary[];
 };
 
-export type CardTotal = { cardId: string | null; alias: string; amount: number; count: number };
+export type ImportOutcome = { received: number; created: number; duplicates: number[] };
+
+export type ImportResult = {
+  dryRun: boolean;
+  expenses: ImportOutcome;
+  incomes: ImportOutcome;
+  newCategories: string[];
+};
+
+export type CardTotal ={ cardId: string | null; alias: string; amount: number; count: number };
 
 export type AnalyticsResponse = {
   month: string;

@@ -93,7 +93,18 @@ export const syncSchema = z.object({
     .default({ cards: [], expenses: [], incomes: [], cardMonthStatuses: [], customCategories: [] }),
 });
 
+export const IMPORT_MAX_ROWS = 5000;
+
+export const importSchema = z.object({
+  dryRun: z.boolean().default(false),
+  expenses: z.array(expenseInputSchema.omit({ id: true })).max(IMPORT_MAX_ROWS, `Máximo ${IMPORT_MAX_ROWS} gastos por importación`).default([]),
+  incomes: z.array(incomeInputSchema.omit({ id: true })).max(IMPORT_MAX_ROWS, `Máximo ${IMPORT_MAX_ROWS} ingresos por importación`).default([]),
+});
+
 export type CardInput = z.infer<typeof cardInputSchema>;
 export type ExpenseInput = z.infer<typeof expenseInputSchema>;
 export type IncomeInput = z.infer<typeof incomeInputSchema>;
 export type SyncRequest = z.infer<typeof syncSchema>;
+export type ImportRequest = z.infer<typeof importSchema>;
+export type ImportExpense = ImportRequest["expenses"][number];
+export type ImportIncome = ImportRequest["incomes"][number];

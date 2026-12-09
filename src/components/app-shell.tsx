@@ -50,14 +50,21 @@ function UserMenu({ compact }: { compact?: boolean }) {
 
   const initial = (user?.name || user?.email || "?").charAt(0).toUpperCase();
   return (
-    <div className={cx("flex items-center gap-3", compact ? "" : "rounded-2xl border border-outline bg-surface p-3")}>
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-on-primary">{initial}</span>
-      {!compact && (
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{user?.name || "Mi cuenta"}</p>
-          <p className="truncate text-xs text-ink-soft">{user?.email ?? "…"}</p>
-        </div>
-      )}
+    <div className={cx("flex items-center gap-1", compact ? "" : "rounded-2xl border border-outline bg-surface p-1.5")}>
+      <Link
+        href="/perfil"
+        aria-label="Mi perfil"
+        title="Mi perfil"
+        className={cx("flex min-w-0 flex-1 items-center gap-3 rounded-xl transition hover:bg-surface-high", compact ? "p-0.5" : "p-1.5")}
+      >
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-on-primary">{initial}</span>
+        {!compact && (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{user?.name || "Mi cuenta"}</p>
+            <p className="truncate text-xs text-ink-soft">{user?.email ?? "…"}</p>
+          </div>
+        )}
+      </Link>
       <button onClick={logout} aria-label="Cerrar sesión" title="Cerrar sesión" className="rounded-full p-2 text-ink-soft hover:bg-surface-high hover:text-ink">
         <LogOut className="size-4" />
       </button>
