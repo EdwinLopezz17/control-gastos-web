@@ -59,6 +59,8 @@ function ExpenseForm({ draft, onDone }: { draft: ExpenseDraft; onDone: () => voi
 
   const custom = categories.data?.custom ?? [];
   const subcategories = EXPENSE_CATALOG[form.category] ?? [];
+  const knownCategories = [...Object.keys(EXPENSE_CATALOG), ...custom];
+  const orphanCategory = form.category.trim() && !knownCategories.includes(form.category) ? [form.category] : [];
   const update = (patch: Partial<FormState>) => setForm((current) => ({ ...current, ...patch }));
 
   async function save() {
@@ -163,7 +165,7 @@ function ExpenseForm({ draft, onDone }: { draft: ExpenseDraft; onDone: () => voi
 
       <Field label="Categoría" error={errors.category}>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {[...Object.keys(EXPENSE_CATALOG), ...custom].map((category) => {
+          {[...knownCategories, ...orphanCategory].map((category) => {
             const selected = form.category === category;
             const isCustom = custom.includes(category);
             return (
@@ -225,9 +227,10 @@ function ExpenseForm({ draft, onDone }: { draft: ExpenseDraft; onDone: () => voi
         {categoryError && <span className="text-xs text-bad">{categoryError}</span>}
       </Field>
 
-      {subcategories.length > 0 && (
-        <Field label="Subcategoría">
-          <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-soft">Subcategoría</span>
+        {subcategories.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Subcategorías sugeridas">
             {subcategories.map((subcategory) => (
               <Chip
                 key={subcategory}
@@ -238,8 +241,16 @@ function ExpenseForm({ draft, onDone }: { draft: ExpenseDraft; onDone: () => voi
               </Chip>
             ))}
           </div>
-        </Field>
-      )}
+        )}
+        <TextInput
+          maxLength={60}
+          value={form.subcategory}
+          onChange={(event) => update({ subcategory: event.target.value })}
+          placeholder={subcategories.length > 0 ? "Otra subcategoría (opcional)" : "Escribe una subcategoría (opcional)"}
+          aria-label={subcategories.length > 0 ? "Otra subcategoría" : "Subcategoría"}
+        />
+        {errors.subcategory && <span className="text-xs text-bad">{errors.subcategory}</span>}
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Fecha" error={errors.date}>
