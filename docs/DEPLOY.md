@@ -54,7 +54,13 @@ Crea un registro DNS **A**, por ejemplo `gastos.tudominio.com`, que apunte a la 
 Con eso Caddy obtiene el certificado HTTPS solo. La app Android **necesita HTTPS**, porque Android
 bloquea HTTP plano por defecto.
 
-Sin dominio, puedes probar por `http://IP` con `SITE_ADDRESS=:80` y `COOKIE_SECURE=false`.
+**Sin dominio**, usa [sslip.io](https://sslip.io): `129-151-20-30.sslip.io` resuelve a `129.151.20.30`
+(tu IP con guiones), y Caddy obtiene el certificado HTTPS igual que con un dominio propio:
+`SITE_ADDRESS=129-151-20-30.sslip.io` y `COOKIE_SECURE=true`.
+
+Solo para pruebas rápidas puedes usar HTTP plano por `http://IP` con `SITE_ADDRESS=:80` y `COOKIE_SECURE=false`.
+En ese caso las contraseñas y tokens viajan sin cifrar, y la app Android necesita permitir tráfico
+en texto plano.
 
 ## 4. Secretos en GitHub
 
