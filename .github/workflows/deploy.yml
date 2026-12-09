@@ -62,10 +62,29 @@ jobs:
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
+          missing=""
+          [ -n "$SSH_HOST" ] || missing="$missing SSH_HOST"
+          [ -n "$SSH_USER" ] || missing="$missing SSH_USER"
+          [ -n "$SSH_PRIVATE_KEY" ] || missing="$missing SSH_PRIVATE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Faltan secretos en el environment 'production':$missing"
+            exit 1
+          fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2>&1; then
+            echo "::error::SSH_PRIVATE_KEY no es una clave privada válida. Pega el archivo completo, incluidas las líneas BEGIN y END."
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            ssh-keyscan -T 15 -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null && break
+            if [ "$attempt" = 3 ]; then
+              echo "::error::No se pudo conectar a $SSH_HOST:$SSH_PORT desde GitHub. Revisa que el puerto esté abierto a 0.0.0.0/0 en la Security List de OCI y en el firewall de la instancia."
+              exit 1
+            fi
+            sleep 5
+          done
           cat >> ~/.ssh/config <<EOF
           Host server
             HostName $SSH_HOST
