@@ -1,0 +1,4 @@
+__SITE_ADDRESS__ {
+	encode zstd gzip
+	reverse_proxy control-gastos-app:3000
+}
