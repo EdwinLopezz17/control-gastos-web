@@ -15,6 +15,7 @@ export const env = {
       user: required("DB_USER"),
       password: process.env.DB_PASSWORD ?? "",
       ssl: process.env.DB_SSL === "true",
+      sslRejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false",
     };
   },
   get jwtSecret() {

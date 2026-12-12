@@ -6,9 +6,9 @@ y la migración de Room.
 
 | | |
 |---|---|
-| **URL base de la API** | `https://64-181-171-77.nip.io/api/v1` |
-| **Web** | https://64-181-171-77.nip.io |
-| **Salud** | `GET https://64-181-171-77.nip.io/api/health` → `{"status":"ok","database":"up"}` |
+| **URL base de la API** | `https://gastos.famsap.com/api/v1` |
+| **Web** | https://gastos.famsap.com |
+| **Salud** | `GET https://gastos.famsap.com/api/health` → `{"status":"ok","database":"up"}` |
 | **Protocolo** | HTTPS con certificado válido de Let's Encrypt. No hace falta `usesCleartextTraffic`. |
 
 > La URL puede cambiar si se compra un dominio o cambia la IP. Ponla en `BuildConfig.API_BASE_URL`
@@ -539,7 +539,7 @@ duplicar, porque cada registro tiene su propio UUID.
 ## 8. Probar la API con curl
 
 ```bash
-API=https://64-181-171-77.nip.io/api/v1
+API=https://gastos.famsap.com/api/v1
 
 TOKEN=$(curl -s -X POST $API/auth/login -H 'content-type: application/json' \
   -d '{"email":"tu@correo.com","password":"tu-contraseña"}' | jq -r .token)
@@ -566,7 +566,7 @@ curl -s -X POST $API/sync -H "authorization: Bearer $TOKEN" -H 'content-type: ap
 // app/build.gradle.kts
 android {
     buildFeatures { buildConfig = true }
-    defaultConfig { buildConfigField("String", "API_BASE_URL", "\"https://64-181-171-77.nip.io/api/v1/\"") }
+    defaultConfig { buildConfigField("String", "API_BASE_URL", "\"https://gastos.famsap.com/api/v1/\"") }
 }
 ```
 

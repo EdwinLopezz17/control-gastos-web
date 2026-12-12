@@ -26,7 +26,7 @@ Para empezar de cero: `docker compose down -v && npm run db:up`.
 Despliegue automático con GitHub Actions + Docker: ver [docs/DEPLOY.md](docs/DEPLOY.md). Manualmente:
 
 1. Crea la base y un usuario en tu MySQL de OCI (HeatWave o MySQL en VM).
-2. Configura las variables de `.env.example` en el servidor. Usa `DB_SSL=true` si la conexión lo requiere.
+2. Configura las variables de `.env.example` en el servidor. Usa `DB_SSL=true` si la conexión lo requiere, y además `DB_SSL_REJECT_UNAUTHORIZED=false` si el certificado es autofirmado (como en OCI HeatWave).
 3. Aplica el esquema con `npm run db:migrate`. Es idempotente.
 4. `npm run build && npm start`, detrás de HTTPS. La cookie de sesión es `Secure` en producción.
    Si sirves por HTTP mientras pruebas, usa `COOKIE_SECURE=false`.

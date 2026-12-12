@@ -39,15 +39,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-    networks:
-      default:
-      shared-db:
-        aliases: [shared-mysql]
 
 networks:
   proxy:
-    external: true
-  shared-db:
     external: true
 
 volumes:

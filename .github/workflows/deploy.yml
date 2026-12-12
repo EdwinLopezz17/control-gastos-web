@@ -130,21 +130,21 @@ jobs:
             echo "::error::No existe ~/$PROXY_DIR/docker-compose.yml en el servidor. Instala primero el stack del proxy."
             exit 1
           fi
-          docker network inspect proxy > /dev/null 2>&1 || docker network create proxy
-          docker network inspect shared-db > /dev/null 2>&1 || docker network create --internal shared-db
+          docker network inspect proxy > /dev/null 2>&1 || docker network create --subnet 172.30.0.0/24 proxy
           cd ~/"$DEPLOY_DIR"
           chmod 600 .env
           rm -f Caddyfile
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           docker compose pull
           docker compose up -d --wait --remove-orphans
-          docker compose exec -T app node scripts/migrate.mjs
+          # This script arrives through stdin; without </dev/null, exec swallows the remaining lines and bash exits 0.
+          docker compose exec -T app node scripts/migrate.mjs < /dev/null
           docker logout ghcr.io
           mkdir -p ~/"$PROXY_DIR"/sites
           install -m 644 site.caddy ~/"$PROXY_DIR"/sites/control-gastos.caddy
           cd ~/"$PROXY_DIR"
           docker compose up -d --wait
-          docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+          docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile < /dev/null
           docker image prune -af --filter "until=168h"
           cd ~/"$DEPLOY_DIR"
           docker compose ps

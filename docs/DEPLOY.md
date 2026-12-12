@@ -3,12 +3,28 @@
 En cada push a `main`, GitHub Actions:
 
 1. Construye la imagen Docker y la sube a GitHub Container Registry (`ghcr.io/<usuario>/<repo>`).
-2. Entra por SSH a la instancia, copia `docker-compose.yml`, `Caddyfile`, `schema.sql` y el `.env`
-   armado con el secreto `PROD_ENV_FILE`.
-3. Ejecuta `docker compose up`: **app** (Next.js), **mysql** (MySQL 8.4 con volumen persistente) y
-   **caddy** (proxy con HTTPS automático de Let's Encrypt). Luego aplica la migración y verifica `/api/health`.
+2. Entra por SSH a la instancia y copia a `~/control-gastos` el `docker-compose.yml`, `schema.sql`, el `.env`
+   armado con el secreto `PROD_ENV_FILE` y `site.caddy` (generado a partir de `SITE_ADDRESS`).
+3. Ejecuta `docker compose up` de la **app** (Next.js) y aplica la migración del esquema.
+4. Registra el sitio en el proxy compartido: copia `site.caddy` a `~/proxy/sites/control-gastos.caddy`
+   y recarga Caddy, que obtiene el certificado HTTPS de Let's Encrypt.
+5. Verifica `/api/health`.
 
-MySQL no se expone a internet: solo la app lo ve dentro de la red de Docker.
+La base de datos es MySQL HeatWave de OCI, en la misma VCN. El compose también trae un servicio
+`mysql` opcional (perfil `db`) por si no tienes HeatWave.
+
+### Proxy compartido
+
+Varios proyectos comparten los puertos 80/443 de la instancia a través de un solo Caddy en `~/proxy`:
+
+```
+~/proxy/docker-compose.yml   → servicio caddy (puertos 80/443), en la red externa "proxy"
+~/proxy/Caddyfile            → import sites/*.caddy
+~/proxy/sites/*.caddy        → un archivo por proyecto; cada workflow escribe solo el suyo
+```
+
+El workflow falla a propósito si `~/proxy/docker-compose.yml` no existe. La app se une a la red
+`proxy` con el alias `control-gastos-app`, y Caddy le reenvía el tráfico a `control-gastos-app:3000`.
 
 ## 1. Preparar la instancia (una sola vez)
 
@@ -48,9 +64,10 @@ ssh-copy-id -i ~/.ssh/oci_deploy.pub ubuntu@IP_DE_TU_INSTANCIA   # o pega el .pu
 ssh -i ~/.ssh/oci_deploy ubuntu@IP_DE_TU_INSTANCIA docker ps     # debe funcionar sin sudo
 ```
 
-## 3. Dominio (recomendado)
+## 3. Dominio
 
-Crea un registro DNS **A**, por ejemplo `gastos.tudominio.com`, que apunte a la IP pública.
+Crea un registro DNS **A** que apunte a la IP pública de la instancia. En producción es `gastos` en
+la zona de `famsap.com` (Hostinger) → `https://gastos.famsap.com`. Créalo **antes** de desplegar.
 Con eso Caddy obtiene el certificado HTTPS solo. La app Android **necesita HTTPS**, porque Android
 bloquea HTTP plano por defecto.
 
@@ -77,20 +94,22 @@ Repo → **Settings → Environments → New environment** → `production`. Den
 `PROD_ENV_FILE`, basado en [deploy/env.production.example](../deploy/env.production.example):
 
 ```env
-SITE_ADDRESS=gastos.tudominio.com
-COOKIE_SECURE=true
-COMPOSE_PROFILES=db
-DB_HOST=mysql
+SITE_ADDRESS=https://gastos.famsap.com
+DB_HOST=<IP privada de HeatWave>
 DB_PORT=3306
 DB_NAME=control_gastos
 DB_USER=gastos
-DB_PASSWORD=<openssl rand -base64 24>
-DB_SSL=false
-MYSQL_ROOT_PASSWORD=<openssl rand -base64 24>
+DB_PASSWORD=<contraseña del usuario gastos>
+DB_SSL=true
+DB_SSL_REJECT_UNAUTHORIZED=false
+MYSQL_ROOT_PASSWORD=<cualquier valor; el compose lo exige aunque no se use>
 JWT_SECRET=<openssl rand -base64 48>
 SESSION_DAYS=30
 APP_TIMEZONE=America/Lima
 ```
+
+HeatWave usa un certificado autofirmado. Con `DB_SSL=true` y `DB_SSL_REJECT_UNAUTHORIZED=false` la
+conexión va cifrada sin verificar la CA. Con `DB_SSL=true` a secas, la conexión falla.
 
 Genera cada valor con el comando indicado. **No reutilices el `JWT_SECRET` de desarrollo.** Si lo cambias
 más adelante, se cierran todas las sesiones.
@@ -101,13 +120,12 @@ Variables opcionales en **Settings → Secrets and variables → Actions → Var
 |---|---|
 | `PLATFORMS` | Por defecto se construye para `linux/amd64,linux/arm64`. Pon solo `linux/arm64` (Ampere A1) o `linux/amd64` (E2/E4) para que el build tarde la mitad. Para saber cuál es la tuya, corre `uname -m` en la instancia (`aarch64` = arm64). |
 | `DEPLOY_DIR` | Carpeta en el home del servidor, por defecto `control-gastos` |
+| `PROXY_DIR` | Carpeta del proxy compartido, por defecto `proxy` |
 
-### Usar MySQL HeatWave (servicio gestionado de OCI) en lugar del contenedor
+### Usar el MySQL del compose en lugar de HeatWave
 
-Quita `COMPOSE_PROFILES=db` y apunta a tu instancia gestionada:
-`DB_HOST=<IP privada de HeatWave>`, `DB_SSL=true`, `DB_USER`/`DB_PASSWORD` del usuario que creaste.
-`MYSQL_ROOT_PASSWORD` sigue siendo obligatorio para el compose, pero no se usa. La instancia de
-cómputo y HeatWave deben estar en la misma VCN.
+Agrega `COMPOSE_PROFILES=db`, pon `DB_HOST=mysql`, `DB_SSL=false` y un `MYSQL_ROOT_PASSWORD` real.
+Los datos quedan en el volumen `control-gastos_mysql_data`. **`docker compose down -v` los borra.**
 
 ## 5. Subir el código y desplegar
 
@@ -127,13 +145,12 @@ docker compose ps                     # estado
 docker compose logs -f app            # logs de la app
 docker compose restart app
 
-# Respaldo de la base
-docker compose exec -T mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction "$MYSQL_DATABASE"' \
-  | gzip > backup-$(date +%F).sql.gz
+cat ~/proxy/sites/control-gastos.caddy   # sitio registrado en el proxy
+cd ~/proxy && docker compose logs caddy  # certificados y errores del proxy
 ```
 
+Los respaldos de HeatWave se configuran en la consola de OCI (backups automáticos de la instancia de base de datos).
 Los contenedores tienen `restart: unless-stopped`, así que vuelven solos si la instancia se reinicia.
-Los datos viven en el volumen `control-gastos_mysql_data`. **`docker compose down -v` los borra.**
 
 ## Volver a una versión anterior
 
